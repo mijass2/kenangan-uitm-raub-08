@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kenangan UiTM Raub 08</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f9;color:#172c46;font-family:Arial,sans-serif}
+header{background:#172c46;color:white;text-align:center;padding:45px 15px}
+header h1{font-size:27px}
+header p{color:#d6e1ef}
+main{max-width:950px;margin:auto;padding:20px}
+.panel,.photo{background:white;border-radius:15px;padding:18px;margin-bottom:20px;box-shadow:0 3px 12px #0001}
+input,textarea{width:100%;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:8px}
+textarea{resize:vertical}
+button{background:#172c46;color:white;border:0;padding:11px 17px;border-radius:8px;cursor:pointer}
+button:disabled{opacity:.5}
+#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.photo{padding:0;overflow:hidden}
+.photo img{width:100%;height:230px;object-fit:cover}
+.content{padding:15px}
+.like{background:#fff0f2;color:#d52d55}
+.comment{background:#f2f4f8;padding:9px;border-radius:7px;margin:6px 0;overflow-wrap:anywhere}
+small{color:#777}
+footer{text-align:center;padding:25px;color:#777}
+</style>
+</head>
+<body>
+
+<header>
+<h1>KENANGAN UiTM RAUB 08 📸</h1>
+<p>Our Memories, Our Story.</p>
+<p>Setiap gambar menyimpan seribu kenangan ❤️</p>
+</header>
+
+<main>
+<section class="panel">
+<h2>📤 Share Your Memories</h2>
+<input type="file" id="image" accept="image/jpeg,image/png,image/webp">
+<textarea id="caption" placeholder="Ceritakan kenangan ini..."></textarea>
+<button id="upload" onclick="uploadPhoto()">Upload Gambar</button>
+<p id="status"></p>
+<small>Format JPG, PNG atau WEBP. Maksimum 5MB.</small>
+</section>
+
+<h2>📷 Our Gallery</h2>
+<p id="count">Memuatkan gambar...</p>
+<div id="gallery"></div>
+</main>
+
+<footer>
+KENANGAN UiTM RAUB 08<br>
+Made with ❤️ by UiTM students
+</footer>
+
+<script>
+// MASUKKAN URL DAN PUBLISHABLE KEY SUPABASE
+const SUPABASE_URL = "MASUKKAN_PROJECT_URL";
+const SUPABASE_KEY = "MASUKKAN_PUBLISHABLE_KEY";
+
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let visitorId=localStorage.getItem("visitor_id");
+if(!visitorId){
+ visitorId=crypto.randomUUID();
+ localStorage.setItem("visitor_id",visitorId);
+}
+
+async function uploadPhoto(){
+ const file=document.getElementById("image").files[0];
+ const caption=document.getElementById("caption").value.trim();
+ const status=document.getElementById("status");
+ const btn=document.getElementById("upload");
+
+ if(!file){status.textContent="Pilih gambar dahulu.";return;}
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+  status.textContent="Format gambar tidak disokong.";return;
+ }
+ if(file.size>5*1024*1024){
+  status.textContent="Gambar melebihi 5MB.";return;
+ }
+
+ btn.disabled=true;
+ status.textContent="Sedang upload...";
+
+ try{
+  const ext=file.type==="image/jpeg"?"jpg":file.type.split("/")[1];
+  const filename=crypto.randomUUID()+"."+ext;
+
+  const {error:storageError}=await db.storage.from("photos")
+   .upload(filename,file,{contentType:file.type});
+
+  if(storageError)throw storageError;
+
+  const {data}=db.storage.from("photos").getPublicUrl(filename);
+
+  const {error}=await db.from("photos").insert({
+   image_url:data.publicUrl,
+   caption:caption
+  });
+
+  if(error)throw error;
+
+  status.textContent="Gambar berjaya dimuat naik! ❤️";
+  document.getElementById("image").value="";
+  document.getElementById("caption").value="";
+  await loadPhotos();
+
+ }catch(e){
+  console.error(e);
+  status.textContent="Upload gagal: "+e.message;
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+async function loadPhotos(){
+ const gallery=document.getElementById("gallery");
+ gallery.textContent="Memuatkan...";
+ const {data:photos,error}=await db.from("photos")
+  .select("*").order("created_at",{ascending:false});
+
+ if(error){gallery.textContent="Gagal memuatkan gambar.";return;}
+
+ gallery.replaceChildren();
+ document.getElementById("count").textContent=photos.length+" gambar dikongsikan";
+
+ if(!photos.length){
+  gallery.textContent="Belum ada gambar. Jadilah yang pertama!";
+  return;
+ }
+
+ for(const p of photos){
+  const card=document.createElement("article");
+  card.className="photo";
+
+  const img=document.createElement("img");
+  img.src=p.image_url;
+  img.alt="Kenangan UiTM Raub";
+  img.loading="lazy";
+
+  const content=document.createElement("div");
+  content.className="content";
+
+  const caption=document.createElement("p");
+  caption.textContent=p.caption||"Kenangan tanpa kapsyen.";
+
+  const like=document.createElement("button");
+  like.className="like";
+  like.textContent="❤️ Like";
+  like.onclick=()=>toggleLike(p.id);
+
+  const likes=document.createElement("span");
+  likes.id="likes-"+p.id;
+
+  const title=document.createElement("h4");
+  title.textContent="💬 Komen";
+
+  const comments=document.createElement("div");
+  comments.id="comments-"+p.id;
+
+  const input=document.createElement("input");
+  input.placeholder="Tulis komen...";
+  input.maxLength=500;
+
+  const send=document.createElement("button");
+  send.textContent="Hantar komen";
+  send.onclick=()=>addComment(p.id,input,send);
+
+  content.append(caption,like,likes,title,comments,input,send);
+  card.append(img,content);
+  gallery.append(card);
+
+  await loadLikes(p.id);
+  await loadComments(p.id);
+ }
+}
+
+async function loadLikes(id){
+ const {count,error}=await db.from("likes")
+  .select("*",{count:"exact",head:true}).eq("photo_id",id);
+
+ if(!error){
+  const el=document.getElementById("likes-"+id);
+  if(el)el.textContent=" "+(count||0)+" likes";
+ }
+}
+
+async function toggleLike(id){
+ const {data,error}=await db.from("likes").select("id")
+  .eq("photo_id",id).eq("visitor_id",visitorId).maybeSingle();
+
+ if(error){alert("Gagal memproses like.");return;}
+
+ if(data){
+  const {error:e}=await db.from("likes").delete().eq("id",data.id);
+  if(e){alert(e.message);return;}
+ }else{
+  const {error:e}=await db.from("likes").insert({
+   photo_id:id,visitor_id:visitorId
+  });
+  if(e){alert(e.message);return;}
+ }
+ await loadLikes(id);
+}
+
+async function loadComments(id){
+ const {data,error}=await db.from("comments").select("*")
+  .eq("photo_id",id).order("created_at",{ascending:true});
+
+ const area=document.getElementById("comments-"+id);
+ if(!area||error)return;
+
+ area.replaceChildren();
+ data.forEach(c=>{
+  const div=document.createElement("div");
+  div.className="comment";
+  div.textContent=c.message;
+  area.append(div);
+ });
+}
+
+async function addComment(id,input,button){
+ const message=input.value.trim();
+ if(!message){alert("Tulis komen dahulu.");return;}
+
+ button.disabled=true;
+ const {error}=await db.from("comments").insert({
+  photo_id:id,visitor_id:visitorId,message:message
+ });
+
+ if(error){alert("Komen gagal: "+error.message);}
+ else{input.value="";await loadComments(id);}
+ button.disabled=false;
+}
+
+if(SUPABASE_URL.startsWith("https://")&&SUPABASE_KEY!=="sb_publishable_bu2V8n8Q_jqi8fbCGLNmVw_SZLSTxCU"){
+ loadPhotos();
+}else{
+ document.getElementById("gallery").textContent="Sila tetapkan Supabase URL dan key dahulu.";
+}
+</script>
+</body>
+</html>
