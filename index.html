@@ -90,7 +90,7 @@ async function uploadPhoto(){
   const filename=crypto.randomUUID()+"."+ext;
 
   const {error:storageError}=await db.storage.from("photos")
-   .upload(filename,file,{contentType:file.type});
+   .upload(filename,file,{contentType:file.type,upsert:false});
 
   if(storageError)throw storageError;
 
