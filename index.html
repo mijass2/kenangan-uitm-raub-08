@@ -57,8 +57,8 @@ Made with ❤️ by UiTM students
 
 <script>
 // MASUKKAN URL DAN PUBLISHABLE KEY SUPABASE
-const SUPABASE_URL = "MASUKKAN_PROJECT_URL";
-const SUPABASE_KEY = "MASUKKAN_PUBLISHABLE_KEY";
+const SUPABASE_URL = "https://idveymiazadkyenzfhf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_bu2V8n8Q_jqi8fbCGLNmVw_SZLSTxCU";
 
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
@@ -236,10 +236,14 @@ async function addComment(id,input,button){
  button.disabled=false;
 }
 
-if(SUPABASE_URL.startsWith("https://")&&SUPABASE_KEY!=="sb_publishable_bu2V8n8Q_jqi8fbCGLNmVw_SZLSTxCU"){
+if (
+ SUPABASE_URL.startsWith("https://") &&
+ SUPABASE_KEY.startsWith("sb_publishable_")
+) {
  loadPhotos();
-}else{
- document.getElementById("gallery").textContent="Sila tetapkan Supabase URL dan key dahulu.";
+} else {
+ document.getElementById("gallery").textContent =
+ "Sila tetapkan Supabase URL dan key dahulu.";
 }
 </script>
 </body>
